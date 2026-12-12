@@ -170,7 +170,7 @@ async function sendOrderConfirmationEmail(order) {
         <!-- Footer -->
         <div style="background-color: #f9fafb; padding: 24px; text-align: center; border-top: 1px solid #e5e7eb;">
           <p style="color: #6b7280; font-size: 12px; margin: 0;">
-            If you have any questions about your order, please contact us via WhatsApp or email.
+            If you have any questions about your order, please contact us via WhatsApp (+92 370 8998986) or email (info.ghuraba@gmail.com).
           </p>
           <p style="color: #9ca3af; font-size: 11px; margin: 12px 0 0;">
             © ${new Date().getFullYear()} ${storeName}. All rights reserved.
@@ -180,8 +180,10 @@ async function sendOrderConfirmationEmail(order) {
     </body>
     </html>`;
 
+    const replyToEmail = process.env.ADMIN_NOTIFICATION_EMAIL || 'info.ghuraba@gmail.com';
     const { data, error } = await client.emails.send({
       from: `${storeName} <${fromEmail}>`,
+      replyTo: replyToEmail,
       to: [order.customer.email],
       subject: `Order Confirmed — ${order.orderId} | ${storeName}`,
       html,
@@ -241,8 +243,10 @@ async function sendPaymentSuccessEmail(order) {
     </body>
     </html>`;
 
+    const replyToEmail = process.env.ADMIN_NOTIFICATION_EMAIL || 'info.ghuraba@gmail.com';
     const { data, error } = await client.emails.send({
       from: `${storeName} <${fromEmail}>`,
+      replyTo: replyToEmail,
       to: [order.customer.email],
       subject: `Payment Received — ${order.orderId} | ${storeName}`,
       html,
