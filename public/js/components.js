@@ -9,7 +9,6 @@
 function renderBookCard(book, extraClass = '') {
   const bookId = book._id || book.id;
   const slug = book.slug || bookId;
-  const productUrl = `/book/${slug}`;
 
   // Use imageUrl if available, otherwise fall back to CSS gradient cover
   const coverContent = book.imageUrl
@@ -61,7 +60,7 @@ function renderBookCard(book, extraClass = '') {
         <p class="book-card-author">by ${book.author}</p>
         <div class="book-card-footer">
           <span class="book-card-price"><span class="currency">Rs.</span>${parseFloat(book.price).toFixed(2)}</span>
-          <button class="btn btn-gold btn-sm book-card-cart-btn" data-book='${JSON.stringify({id: bookId, title: book.title, price: book.price, imageUrl: book.imageUrl, inStock: book.inStock, slug: slug}).replace(/'/g, "&apos;")}' ${cartBtnDisabled}>
+          <button class="btn btn-gold btn-sm book-card-cart-btn" data-book='${JSON.stringify({id: bookId, title: book.title, price: book.price, imageUrl: book.imageUrl, inStock: book.inStock, onDemand: book.onDemand, weight: book.weight || 500, slug: slug}).replace(/'/g, "&apos;")}' ${cartBtnDisabled}>
             🛒 ${cartBtnText}
           </button>
         </div>
@@ -119,7 +118,6 @@ function initBookCardClicks(container) {
 /* ─── Featured Carousel (Async + Touch Swipe) ───────────── */
 async function initCarousel() {
   const track = document.getElementById('carousel-track');
-  const dotsContainer = document.getElementById('carousel-dots');
   if (!track) return;
 
   showLoading(track);

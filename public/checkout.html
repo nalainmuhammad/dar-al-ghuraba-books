@@ -434,6 +434,18 @@
       background: rgba(220, 53, 69, 0.2);
     }
 
+    .checkout-alert-box.warning {
+      display: block;
+      background: rgba(243, 156, 18, 0.12);
+      border: 1px solid rgba(243, 156, 18, 0.45);
+      color: #B7791F;
+    }
+
+    [data-theme="dark"] .checkout-alert-box.warning {
+      color: #F6AD55;
+      background: rgba(243, 156, 18, 0.2);
+    }
+
     .empty-cart-view {
       text-align: center;
       padding: 40px 20px;
@@ -664,18 +676,38 @@
           <span id="place-order-text">Place Order & Pay</span>
         </button>
 
-        <p style="font-size: 0.76rem; color: var(--text-muted); text-align: center; margin-top: 14px; line-height: 1.45;">
-          🛡️ Safe & Encrypted. By placing this order, you agree to Dar Al Ghuraba Books delivery & return policies.
+        <p style="font-size: 0.76rem; color: var(--text-muted); text-align: center; margin-top: 14px; line-height: 1.55;">
+          🛡️ Safe &amp; Encrypted. By placing this order, you agree to Dar Al Ghuraba's
+          <a href="terms.html" target="_blank" style="color: var(--accent-emerald); text-decoration: underline;">Terms &amp; Conditions</a>,
+          <a href="privacy.html" target="_blank" style="color: var(--accent-emerald); text-decoration: underline;">Privacy Policy</a>,
+          <a href="shipping-policy.html" target="_blank" style="color: var(--accent-emerald); text-decoration: underline;">Shipping &amp; Cancellation Policy</a>, and
+          <a href="refund-policy.html" target="_blank" style="color: var(--accent-emerald); text-decoration: underline;">Refund &amp; Return Policy</a>.
         </p>
       </div>
     </aside>
 
   </main>
 
+  <footer style="border-top: 1px solid var(--border-subtle); background: var(--bg-secondary); padding: 24px; text-align: center; font-size: 0.82rem; color: var(--text-muted);">
+    <div style="max-width: var(--page-width); margin: 0 auto; display: flex; flex-direction: column; gap: 10px;">
+      <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 14px;">
+        <a href="terms.html" style="color: var(--text-secondary);">Terms &amp; Conditions</a>
+        <a href="privacy.html" style="color: var(--text-secondary);">Privacy Policy</a>
+        <a href="shipping-policy.html" style="color: var(--text-secondary);">Shipping &amp; Cancellation</a>
+        <a href="refund-policy.html" style="color: var(--text-secondary);">Refund &amp; Return Policy</a>
+        <a href="complaints.html" style="color: var(--text-secondary);">Complaint Handling</a>
+        <a href="contact.html" style="color: var(--text-secondary);">Contact Us</a>
+      </div>
+      <div>
+        &copy; 2026 Dar Al Ghuraba | Abu Bakr Heights, H-13, Islamabad, Pakistan | +92 370 8998986 | info@daralghuraba.com
+      </div>
+    </div>
+  </footer>
+
   <script>
     // Initialize Theme Sync
     (function () {
-      const savedTheme = localStorage.getItem('dar_theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      const savedTheme = localStorage.getItem('dar-al-ghuraba-theme') || localStorage.getItem('dar_theme') || 'light';
       document.documentElement.setAttribute('data-theme', savedTheme);
       const toggleBtn = document.getElementById('theme-toggle');
       if (toggleBtn) {
@@ -684,7 +716,7 @@
           const current = document.documentElement.getAttribute('data-theme');
           const next = current === 'dark' ? 'light' : 'dark';
           document.documentElement.setAttribute('data-theme', next);
-          localStorage.setItem('dar_theme', next);
+          localStorage.setItem('dar-al-ghuraba-theme', next);
           toggleBtn.textContent = next === 'dark' ? '☀️' : '🌙';
         });
       }

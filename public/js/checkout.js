@@ -28,6 +28,18 @@ async function initCheckout() {
     return;
   }
 
+  // Check if returning from a cancelled gateway attempt
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get('status') === 'cancelled') {
+    const cancelledOrder = urlParams.get('orderId');
+    showAlert(
+      cancelledOrder
+        ? `Payment for Order ${cancelledOrder} was cancelled. You can review your details and try again.`
+        : 'Payment was cancelled. You can review your details and try again.',
+      'warning'
+    );
+  }
+
   // 2. Render Order Summary
   renderOrderSummary();
 
@@ -41,15 +53,25 @@ async function initCheckout() {
   await updateShippingCalculation();
 }
 
+function escapeCheckoutHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
 function showEmptyCart() {
-  const container = document.querySelector('.checkout-container');
+  const container = document.querySelector('.checkout-grid');
   if (container) {
     container.innerHTML = `
-      <div class="checkout-panel empty-cart-state" style="grid-column: 1 / -1; max-width: 600px; margin: 60px auto;">
+      <div class="checkout-card empty-cart-view" style="grid-column: 1 / -1; max-width: 600px; width: 100%; margin: 40px auto;">
         <div style="font-size: 3rem; margin-bottom: 12px;">🛒</div>
-        <h2 style="font-family: 'Cinzel', serif; color: #fff; margin-bottom: 8px;">Your Cart is Empty</h2>
-        <p style="color: var(--checkout-muted);">You haven't added any books or products to your cart yet.</p>
-        <a href="/catalog.html" class="btn btn-primary" style="margin-top: 20px; display: inline-block; padding: 12px 28px; background: var(--checkout-gold); color: #0d1310; border-radius: 8px; font-weight: 600; text-decoration: none;">
+        <h2 style="font-family: 'Cinzel', serif; color: var(--text-primary); margin-bottom: 8px;">Your Cart is Empty</h2>
+        <p style="color: var(--text-muted);">You haven't added any books or products to your cart yet.</p>
+        <a href="/catalog.html" class="btn btn-gold" style="margin-top: 20px; display: inline-flex; text-decoration: none;">
           Explore Our Catalog
         </a>
       </div>
@@ -79,18 +101,19 @@ function renderOrderSummary() {
     totalWeightGrams += itemWeight;
     totalCount += itemQty;
 
+    const safeTitle = escapeCheckoutHtml(item.title);
     const thumbHtml = item.imageUrl
-      ? `<img src="${item.imageUrl}" alt="${item.title}" class="summary-item-thumb">`
-      : `<div class="summary-item-thumb" style="display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">📖</div>`;
+      ? `<img src="${escapeCheckoutHtml(item.imageUrl)}" alt="${safeTitle}" class="order-item-img">`
+      : `<div class="order-item-img" style="display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">📖</div>`;
 
     return `
-      <div class="summary-item">
+      <div class="order-row-item">
         ${thumbHtml}
-        <div class="summary-item-info">
-          <div class="summary-item-title" title="${item.title}">${item.title}</div>
-          <div class="summary-item-meta">Qty: ${itemQty} × Rs. ${itemPrice.toFixed(0)}</div>
+        <div class="order-item-desc">
+          <div class="item-name" title="${safeTitle}">${safeTitle}</div>
+          <div class="item-qty">Qty: ${itemQty} × Rs. ${itemPrice.toLocaleString()}</div>
         </div>
-        <div class="summary-item-price">Rs. ${itemTotal.toFixed(0)}</div>
+        <div class="order-item-cost">Rs. ${itemTotal.toLocaleString()}</div>
       </div>
     `;
   }).join('');
@@ -182,15 +205,19 @@ function setupEventListeners() {
     radio.addEventListener('change', updatePaymentSelection);
   });
 
-  // Submit Order button
+  // Submit Order button & form submit
   const placeOrderBtn = document.getElementById('btn-place-order');
   if (placeOrderBtn) {
     placeOrderBtn.addEventListener('click', handlePlaceOrder);
   }
+  const checkoutForm = document.getElementById('checkout-form');
+  if (checkoutForm) {
+    checkoutForm.addEventListener('submit', handlePlaceOrder);
+  }
 }
 
 function updatePaymentSelection() {
-  document.querySelectorAll('.payment-option').forEach((opt) => {
+  document.querySelectorAll('.payment-item').forEach((opt) => {
     const radio = opt.querySelector('input[type="radio"]');
     if (radio && radio.checked) {
       opt.classList.add('selected');
@@ -220,10 +247,12 @@ async function updateShippingCalculation() {
     if (json.success && json.data) {
       shippingCost = json.data.shippingCost;
       if (shippingDisplay) shippingDisplay.textContent = `Rs. ${shippingCost.toLocaleString()}`;
-      if (tagDisplay) tagDisplay.textContent = json.data.method === 'domestic' ? 'Domestic' : 'Air Parcel';
+      if (tagDisplay) tagDisplay.textContent = json.data.isDomestic ? 'Domestic' : 'Air Parcel';
       
       const grandTotal = subtotal + shippingCost;
       if (totalDisplay) totalDisplay.textContent = `Rs. ${grandTotal.toLocaleString()}`;
+    } else if (json.message) {
+      showAlert(json.message, 'error');
     }
   } catch (err) {
     console.error('Shipping calculation error:', err);
@@ -234,7 +263,7 @@ function showAlert(message, type = 'error') {
   const alertBox = document.getElementById('checkout-alert');
   if (!alertBox) return;
 
-  alertBox.className = `checkout-alert ${type}`;
+  alertBox.className = `checkout-alert-box ${type}`;
   alertBox.textContent = message;
   alertBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
@@ -249,7 +278,7 @@ async function handlePlaceOrder(e) {
   const city = document.getElementById('cust-city')?.value.trim();
   const postalCode = document.getElementById('cust-postal')?.value.trim() || '';
   const countrySelect = document.getElementById('cust-country');
-  const country = countrySelect?.options[countrySelect.selectedIndex]?.text.split('(')[0].trim() || 'Pakistan';
+  const country = countrySelect?.options[countrySelect.selectedIndex]?.text.split('(')[0].replace(/^[^\p{L}]+/u, '').trim() || 'Pakistan';
   const countryCode = countrySelect?.value || 'PK';
   const notes = document.getElementById('cust-notes')?.value.trim() || '';
 
@@ -306,10 +335,7 @@ async function handlePlaceOrder(e) {
 
     const { orderId } = orderJson.data;
 
-    // 2. Clear Cart once order is created in database
-    localStorage.removeItem('darAlGhurabaCart');
-
-    // 3. Initiate Payment Gateway
+    // 2. Initiate Payment Gateway before clearing cart so failed initiation preserves items
     btnText.textContent = 'Connecting to Payment...';
 
     const payRes = await fetch('/api/checkout/initiate-payment', {
@@ -327,6 +353,9 @@ async function handlePlaceOrder(e) {
     }
 
     const payData = payJson.data;
+
+    // Clear Cart once payment session or offline order has been confirmed
+    localStorage.removeItem('darAlGhurabaCart');
 
     // ── Safepay ──
     if (paymentMethod === 'safepay') {

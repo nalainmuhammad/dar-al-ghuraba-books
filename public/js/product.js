@@ -195,13 +195,15 @@ function renderProduct(book) {
   
   // Attach Add to Cart listener
   document.getElementById('product-add-to-cart')?.addEventListener('click', () => {
-    if (window.addToCart && book.inStock !== false) {
+    if (window.addToCart && (book.inStock !== false || book.onDemand)) {
       window.addToCart({
         id: book._id,
         title: book.title,
         price: book.price,
         imageUrl: book.imageUrl,
-        slug: book.slug
+        slug: book.slug,
+        weight: book.weight || 500,
+        onDemand: book.onDemand
       });
     }
   });

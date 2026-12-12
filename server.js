@@ -229,6 +229,11 @@ app.get('/sitemap.xml', async (req, res, next) => {
       `${siteUrl}/about.html`,
       `${siteUrl}/contact.html`,
       `${siteUrl}/faq.html`,
+      `${siteUrl}/terms.html`,
+      `${siteUrl}/privacy.html`,
+      `${siteUrl}/shipping-policy.html`,
+      `${siteUrl}/refund-policy.html`,
+      `${siteUrl}/complaints.html`,
       ...books.map((book) => `${siteUrl}/book/${encodeURIComponent(book.slug)}`),
     ];
     const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls
@@ -323,6 +328,27 @@ app.get('/book/:slug', async (req, res, next) => {
     }
     next(error);
   }
+});
+
+/* ─── Clean Policy & Support Page Aliases ───────────────── */
+const pageAliases = {
+  '/terms': 'terms.html',
+  '/terms-and-conditions': 'terms.html',
+  '/privacy': 'privacy.html',
+  '/privacy-policy': 'privacy.html',
+  '/shipping-policy': 'shipping-policy.html',
+  '/shipping': 'shipping-policy.html',
+  '/refund-policy': 'refund-policy.html',
+  '/return-policy': 'refund-policy.html',
+  '/returns': 'refund-policy.html',
+  '/complaints': 'complaints.html',
+  '/complaint-handling': 'complaints.html',
+};
+
+Object.entries(pageAliases).forEach(([routePath, fileName]) => {
+  app.get(routePath, (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', fileName));
+  });
 });
 
 /* ─── 10. SPA Fallback — Redirect unknown routes to home ─ */

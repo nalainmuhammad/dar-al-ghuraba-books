@@ -180,7 +180,7 @@ async function sendOrderConfirmationEmail(order) {
     </body>
     </html>`;
 
-    const { data, error } = await resend.emails.send({
+    const { data, error } = await client.emails.send({
       from: `${storeName} <${fromEmail}>`,
       to: [order.customer.email],
       subject: `Order Confirmed — ${order.orderId} | ${storeName}`,
@@ -241,7 +241,7 @@ async function sendPaymentSuccessEmail(order) {
     </body>
     </html>`;
 
-    const { data, error } = await resend.emails.send({
+    const { data, error } = await client.emails.send({
       from: `${storeName} <${fromEmail}>`,
       to: [order.customer.email],
       subject: `Payment Received — ${order.orderId} | ${storeName}`,

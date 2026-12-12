@@ -58,50 +58,47 @@ function verifyEasypaisaSignature(payload, hashKey) {
 
 /**
  * Verify Safepay webhook signature.
- * Uses the webhookSecret from Safepay dashboard.
+ * Uses HMAC-SHA512 over JSON.stringify(req.body.data) matching @sfpy/node-sdk,
+ * with timing-safe comparison.
  */
-function verifySafepaySignature(rawBody, signature, webhookSecret) {
+function verifySafepaySignature(payloadOrRawBody, signature, webhookSecret) {
   if (!webhookSecret || !signature) return false;
 
   try {
-    const computedSignature = crypto
-      .createHmac('sha256', webhookSecret)
-      .update(rawBody)
-      .digest('hex');
+    const sigBuf = Buffer.from(String(signature), 'hex');
+    if (sigBuf.length === 0) return false;
 
-    return crypto.timingSafeEqual(
-      Buffer.from(computedSignature, 'hex'),
-      Buffer.from(signature, 'hex')
-    );
+    const candidates = [];
+    if (payloadOrRawBody && typeof payloadOrRawBody === 'object' && payloadOrRawBody.data !== undefined) {
+      candidates.push(Buffer.from(JSON.stringify(payloadOrRawBody.data)));
+    } else if (typeof payloadOrRawBody === 'string') {
+      try {
+        const parsed = JSON.parse(payloadOrRawBody);
+        if (parsed && parsed.data !== undefined) {
+          candidates.push(Buffer.from(JSON.stringify(parsed.data)));
+        }
+      } catch {
+        // Ignore parse failure and fall back to raw string check
+      }
+      candidates.push(Buffer.from(payloadOrRawBody));
+    }
+
+    return candidates.some((dataBuf) => {
+      const computedHex = crypto
+        .createHmac('sha512', webhookSecret)
+        .update(dataBuf)
+        .digest('hex');
+      const computedBuf = Buffer.from(computedHex, 'hex');
+      return computedBuf.length === sigBuf.length && crypto.timingSafeEqual(computedBuf, sigBuf);
+    });
   } catch (error) {
     console.error('Safepay signature verification error:', error.message);
     return false;
   }
 }
 
-/**
- * Express middleware: captures raw body for webhook signature verification.
- * Must be applied BEFORE express.json() for webhook routes.
- */
-function captureRawBody(req, res, next) {
-  let rawBody = '';
-  req.on('data', (chunk) => {
-    rawBody += chunk.toString();
-  });
-  req.on('end', () => {
-    req.rawBody = rawBody;
-    try {
-      req.body = JSON.parse(rawBody);
-    } catch {
-      // Body may not be JSON (form-encoded for JazzCash)
-    }
-    next();
-  });
-}
-
 module.exports = {
   verifyJazzCashSignature,
   verifyEasypaisaSignature,
   verifySafepaySignature,
-  captureRawBody,
 };

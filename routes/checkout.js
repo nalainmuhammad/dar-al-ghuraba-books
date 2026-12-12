@@ -13,7 +13,6 @@ const express = require('express');
 const router = express.Router();
 const { body, param, validationResult } = require('express-validator');
 const crypto = require('crypto');
-const axios = require('axios');
 const Book = require('../models/Book');
 const Order = require('../models/Order');
 const shippingRates = require('../data/shipping-rates.json');
@@ -21,7 +20,6 @@ const {
   verifyJazzCashSignature,
   verifyEasypaisaSignature,
   verifySafepaySignature,
-  captureRawBody,
 } = require('../middleware/paymentSecurity');
 const { sendOrderConfirmationEmail, sendPaymentSuccessEmail } = require('../services/emailService');
 
@@ -84,10 +82,10 @@ router.post(
   validate,
   async (req, res, next) => {
     try {
-      const { items, customer, paymentMethod } = req.body;
+      const { items, customer, paymentMethod, notes } = req.body;
 
       // ─── SECURITY: Re-fetch prices from DB (NEVER trust client) ───
-      const productIds = items.map((i) => i.productId);
+      const productIds = [...new Set(items.map((i) => i.productId))];
       const products = await Book.find({ _id: { $in: productIds } }).lean();
 
       if (products.length !== productIds.length) {
@@ -156,14 +154,19 @@ router.post(
         shippingCost,
         totalAmount,
         paymentMethod,
-        paymentStatus: paymentMethod === 'whatsapp' || paymentMethod === 'cod' ? 'pending' : 'pending',
+        paymentStatus: 'pending',
         orderStatus: 'pending',
+        notes: typeof notes === 'string' ? notes.trim() : '',
       });
 
       // Send order confirmation email (fire-and-forget)
-      sendOrderConfirmationEmail(order).catch((err) =>
-        console.error('Failed to send order email:', err.message)
-      );
+      sendOrderConfirmationEmail(order)
+        .then((result) => {
+          if (result && result.success) {
+            return Order.updateOne({ _id: order._id }, { $set: { emailSent: true } });
+          }
+        })
+        .catch((err) => console.error('Failed to send order email:', err.message));
 
       res.status(201).json({
         success: true,
@@ -236,8 +239,10 @@ router.post(
           const checkoutUrl = safepay.checkout.create({
             token,
             orderId: order.orderId,
-            cancelUrl: `${siteUrl}/checkout.html?status=cancelled&orderId=${order.orderId}`,
-            redirectUrl: `${siteUrl}/order-confirmation.html?orderId=${order.orderId}`,
+            cancelUrl: `${siteUrl}/checkout.html?status=cancelled&orderId=${encodeURIComponent(order.orderId)}`,
+            redirectUrl: `${siteUrl}/order-confirmation.html?orderId=${encodeURIComponent(order.orderId)}`,
+            source: 'custom',
+            webhooks: true,
           });
 
           // Store payment token for verification
@@ -348,7 +353,6 @@ router.post(
           : 'https://easypaystg.easypaisa.com.pk';
 
         const now = new Date();
-        const txnDateTime = now.toISOString().replace(/[-:T]/g, '').slice(0, 14);
         const expiryDate = new Date(now.getTime() + 24 * 60 * 60 * 1000)
           .toISOString()
           .slice(0, 10)
@@ -412,24 +416,28 @@ router.post(
 );
 
 /* ─── POST /api/checkout/webhook/safepay — Safepay Webhook ── */
-router.post('/webhook/safepay', captureRawBody, async (req, res) => {
+router.post('/webhook/safepay', async (req, res) => {
   try {
     const signature = req.headers['x-sfpy-signature'];
     const webhookSecret = process.env.SAFEPAY_WEBHOOK_SECRET;
 
-    if (!verifySafepaySignature(req.rawBody, signature, webhookSecret)) {
+    if (!verifySafepaySignature(req.body || req.rawBody, signature, webhookSecret)) {
       console.warn('⚠️  Safepay webhook: invalid signature');
       return res.status(401).json({ success: false, message: 'Invalid signature' });
     }
 
-    const event = req.body;
+    const event = req.body || {};
     const orderId = event.data?.metadata?.order_id || event.data?.order_id;
+    const trackerToken = event.data?.tracker?.token || event.data?.token;
 
-    if (!orderId) {
-      return res.status(400).json({ success: false, message: 'Missing order ID' });
+    if (!orderId && !trackerToken) {
+      return res.status(400).json({ success: false, message: 'Missing order reference' });
     }
 
-    const order = await Order.findOne({ orderId });
+    const queryFilter = orderId
+      ? { orderId }
+      : { paymentReference: trackerToken };
+    const order = await Order.findOne(queryFilter);
     if (!order) {
       return res.status(404).json({ success: false, message: 'Order not found' });
     }
@@ -446,7 +454,7 @@ router.post('/webhook/safepay', captureRawBody, async (req, res) => {
       order.paymentStatus = 'paid';
       order.paymentVerifiedAt = new Date();
       order.orderStatus = 'confirmed';
-      order.paymentReference = event.data?.tracker?.token || order.paymentReference;
+      order.paymentReference = trackerToken || order.paymentReference;
       order.webhookPayload = event;
       await order.save();
 
@@ -454,6 +462,17 @@ router.post('/webhook/safepay', captureRawBody, async (req, res) => {
       sendPaymentSuccessEmail(order).catch((err) =>
         console.error('Payment email failed:', err.message)
       );
+    } else if (
+      eventType === 'payment:failed' ||
+      eventType === 'payment.failed' ||
+      eventType === 'payment:cancelled' ||
+      eventType === 'payment.cancelled'
+    ) {
+      if (order.paymentStatus !== 'paid') {
+        order.paymentStatus = 'failed';
+        order.webhookPayload = event;
+        await order.save();
+      }
     }
 
     res.json({ success: true, received: true });
@@ -503,7 +522,7 @@ router.post('/webhook/jazzcash', express.urlencoded({ extended: true }), async (
 
     // Redirect customer to confirmation page
     const siteUrl = (process.env.PUBLIC_SITE_URL || 'https://daralghuraba.com').replace(/\/$/, '');
-    res.redirect(`${siteUrl}/order-confirmation.html?orderId=${billRef}`);
+    res.redirect(`${siteUrl}/order-confirmation.html?orderId=${encodeURIComponent(billRef)}`);
   } catch (error) {
     console.error('JazzCash webhook error:', error);
     res.status(500).send('Internal error');
@@ -547,7 +566,7 @@ router.post('/webhook/easypaisa', express.urlencoded({ extended: true }), async 
     }
 
     const siteUrl = (process.env.PUBLIC_SITE_URL || 'https://daralghuraba.com').replace(/\/$/, '');
-    res.redirect(`${siteUrl}/order-confirmation.html?orderId=${orderRef}`);
+    res.redirect(`${siteUrl}/order-confirmation.html?orderId=${encodeURIComponent(orderRef)}`);
   } catch (error) {
     console.error('Easypaisa webhook error:', error);
     res.status(500).send('Internal error');

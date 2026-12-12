@@ -1084,12 +1084,23 @@ window.viewOrder = async (id) => {
     document.getElementById('order-cust-phone').textContent = order.customer?.phone || '—';
 
     // Shipping
+    const cust = order.customer || {};
     const addr = order.shippingAddress || {};
-    const streetLine = [addr.street, addr.apartment].filter(Boolean).join(', ');
-    const cityLine = [addr.city, addr.state, addr.postalCode, addr.country || 'Pakistan'].filter(Boolean).join(', ');
+    const streetLine = cust.address || [addr.street, addr.apartment].filter(Boolean).join(', ');
+    const cityLine = [
+      cust.city || addr.city,
+      cust.state || addr.state,
+      cust.postalCode || addr.postalCode,
+      cust.country || addr.country || 'Pakistan',
+    ]
+      .filter(Boolean)
+      .join(', ');
+    const computedWeight =
+      order.totalWeight ||
+      (order.items || []).reduce((sum, item) => sum + (item.weight || 500) * (item.quantity || 1), 0);
     document.getElementById('order-ship-address').textContent = streetLine || '—';
     document.getElementById('order-ship-city-country').textContent = cityLine || '—';
-    document.getElementById('order-ship-weight').textContent = `${order.totalWeight || 500} grams`;
+    document.getElementById('order-ship-weight').textContent = `${computedWeight} grams`;
 
     // Financials
     document.getElementById('order-pay-method').textContent = (order.paymentMethod || 'cod').toUpperCase();
@@ -1102,13 +1113,14 @@ window.viewOrder = async (id) => {
     if (itemsTbody) {
       itemsTbody.innerHTML = (order.items || [])
         .map((item) => {
-          const itemTotal = (item.price || 0) * (item.quantity || 1);
+          const unitPrice = item.priceAtPurchase ?? item.price ?? 0;
+          const itemTotal = unitPrice * (item.quantity || 1);
           const sizeBadge = item.selectedSize ? `<span class="table-badge" style="background:#4A5568;color:#fff;font-size:0.75rem;">Size: ${item.selectedSize}</span>` : '';
           return `
           <tr>
             <td><strong>${item.title || 'Product'}</strong></td>
             <td>${sizeBadge || '<span style="color:var(--text-secondary);">Standard</span>'}</td>
-            <td>Rs. ${(item.price || 0).toLocaleString()}</td>
+            <td>Rs. ${unitPrice.toLocaleString()}</td>
             <td>${item.quantity || 1}</td>
             <td><strong>Rs. ${itemTotal.toLocaleString()}</strong></td>
           </tr>

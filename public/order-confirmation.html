@@ -347,7 +347,7 @@
 
       <div class="conf-actions">
         <a href="catalog.html" class="btn-action btn-primary-action">Continue Browsing</a>
-        <a href="https://wa.me/923708998986" target="_blank" rel="noopener noreferrer" class="btn-action btn-secondary-action">
+        <a href="https://wa.me/923708998986" id="conf-whatsapp-link" target="_blank" rel="noopener noreferrer" class="btn-action btn-secondary-action">
           💬 Need Help? Contact WhatsApp
         </a>
       </div>
@@ -355,9 +355,25 @@
     </div>
   </main>
 
+  <footer style="border-top: 1px solid var(--border-subtle); background: var(--bg-secondary); padding: 24px; text-align: center; font-size: 0.82rem; color: var(--text-muted);">
+    <div style="max-width: var(--page-width); margin: 0 auto; display: flex; flex-direction: column; gap: 10px;">
+      <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 14px;">
+        <a href="terms.html" style="color: var(--text-secondary);">Terms &amp; Conditions</a>
+        <a href="privacy.html" style="color: var(--text-secondary);">Privacy Policy</a>
+        <a href="shipping-policy.html" style="color: var(--text-secondary);">Shipping &amp; Cancellation</a>
+        <a href="refund-policy.html" style="color: var(--text-secondary);">Refund &amp; Return Policy</a>
+        <a href="complaints.html" style="color: var(--text-secondary);">Complaint Handling</a>
+        <a href="contact.html" style="color: var(--text-secondary);">Contact Us</a>
+      </div>
+      <div>
+        &copy; 2026 Dar Al Ghuraba | Abu Bakr Heights, H-13, Islamabad, Pakistan | +92 370 8998986 | info@daralghuraba.com
+      </div>
+    </div>
+  </footer>
+
   <script>
     (function () {
-      const savedTheme = localStorage.getItem('dar_theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      const savedTheme = localStorage.getItem('dar-al-ghuraba-theme') || localStorage.getItem('dar_theme') || 'light';
       document.documentElement.setAttribute('data-theme', savedTheme);
       const toggleBtn = document.getElementById('theme-toggle');
       if (toggleBtn) {
@@ -366,7 +382,7 @@
           const current = document.documentElement.getAttribute('data-theme');
           const next = current === 'dark' ? 'light' : 'dark';
           document.documentElement.setAttribute('data-theme', next);
-          localStorage.setItem('dar_theme', next);
+          localStorage.setItem('dar-al-ghuraba-theme', next);
           toggleBtn.textContent = next === 'dark' ? '☀️' : '🌙';
         });
       }

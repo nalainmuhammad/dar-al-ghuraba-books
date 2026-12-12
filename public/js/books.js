@@ -103,12 +103,6 @@ async function fetchBooks(params = {}) {
   }
 }
 
-/* ─── Get Featured Books ────────────────────────────────── */
-async function getFeaturedBooks() {
-  const result = await fetchBooks({ featured: true, limit: 20 });
-  return result.data || [];
-}
-
 /* ─── Get Filter Options (cached) ───────────────────────── */
 async function getFilterOptions() {
   if (_filterOptionsCache) return _filterOptionsCache;
