@@ -56,7 +56,7 @@ app.use(
         connectSrc: [
           "'self'",
           'https://wa.me',
-          'https://api.frankfurter.app',
+          'https://open.er-api.com',
           'https://*.getsafepay.com',
         ],
       },
@@ -82,7 +82,7 @@ app.use(
   cors({
     origin:
       process.env.NODE_ENV === 'production'
-        ? [process.env.ALLOWED_ORIGIN || 'https://yourdomain.com']
+        ? [process.env.ALLOWED_ORIGIN || process.env.PUBLIC_SITE_URL || 'https://daralghuraba.com']
         : '*',
     methods: ['GET', 'POST', 'PUT', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization'],
